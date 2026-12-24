@@ -652,7 +652,9 @@ async def test_back_to_legacy_with_only_normal_tags(
     await _import(
         hass, coord, [r for d in days for r in _day_slots(d, _BNE)], set(days)
     )
-    coord._record_band_basis(coord._band_plan)
+    # Recorded by the import itself: a failure later in the same cycle must not
+    # lose it, so nothing here settles the cycle.
+    assert coord.config_entry.data[CONF_TARIFF_BANDS_APPLIED][-1]["mode"] == mode
     before = await _all_rows(hass)
 
     _configure(hass, coord, None)

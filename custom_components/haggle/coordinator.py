@@ -286,6 +286,14 @@ class _BandPlan(NamedTuple):
 _LEGACY_PLAN = _BandPlan()
 
 
+def _has_derived_basis(history: Iterable[object]) -> bool:
+    """Whether the applied-settings history has a tariff-windows record."""
+    return any(
+        isinstance(item, dict) and item.get("mode") == BAND_MODE_DERIVED
+        for item in history
+    )
+
+
 class _SeriesPick(NamedTuple):
     """The readings and value one statistics series sums (#292 PR2b R1).
 
@@ -789,10 +797,7 @@ class HaggleCoordinator(DataUpdateCoordinator[HaggleData]):
             self._tz_hold_cycles = 0
             return _BandPlan(
                 ever_configured=bool(stored),
-                ever_derived=any(
-                    isinstance(item, dict) and item.get("mode") == BAND_MODE_DERIVED
-                    for item in history
-                ),
+                ever_derived=_has_derived_basis(history),
             )
         config, error = validate(options[OPT_TARIFF_BANDS])
         if config is None:
@@ -861,12 +866,13 @@ class HaggleCoordinator(DataUpdateCoordinator[HaggleData]):
         return rates, sources
 
     def _settle_band_cycle(self, band_plan: _BandPlan) -> None:
-        """After the fetch: record the applied basis, sync the Repairs."""
+        """After the fetch: record the applied basis (normally already done by
+        the import itself), sync the Repairs."""
         self._record_band_basis(band_plan)
         self._sync_tariff_issues(band_plan)
 
     def _record_band_basis(self, band_plan: _BandPlan) -> None:
-        """Append the applied attribution basis after a consumption import.
+        """Append the applied attribution basis of a consumption import.
 
         entry.data[CONF_TARIFF_BANDS_APPLIED] is the self-describing record
         of when each basis started: one ``{fingerprint, mode, from}`` entry
@@ -890,6 +896,12 @@ class HaggleCoordinator(DataUpdateCoordinator[HaggleData]):
         if isinstance(last, dict) and last.get("fingerprint") == fp:
             return
         history.append({"fingerprint": fp, "mode": mode, "from": cutoff.isoformat()})
+        kept = history[-MAX_BAND_HISTORY:]
+        if not _has_derived_basis(kept):
+            # The cap must not forget that windows wrote band series
+            # (_BandPlan.ever_derived): keep the latest such record.
+            derived = [item for item in history if _has_derived_basis([item])]
+            kept = derived[-1:] + kept[len(derived[-1:]) :]
         _LOGGER.info(
             "Tariff band settings changed (%s); band statistics re-derived from "
             "%s; earlier hours keep the previous attribution (#141)",
@@ -900,7 +912,7 @@ class HaggleCoordinator(DataUpdateCoordinator[HaggleData]):
             self.config_entry,
             data={
                 **self.config_entry.data,
-                CONF_TARIFF_BANDS_APPLIED: history[-MAX_BAND_HISTORY:],
+                CONF_TARIFF_BANDS_APPLIED: kept,
             },
         )
 
@@ -3452,6 +3464,10 @@ class HaggleCoordinator(DataUpdateCoordinator[HaggleData]):
             rekey=junction,
             partition_ids=band_ids if band_plan.ever_configured else frozenset(),
         )
+        # Record the basis BEFORE its rows are queued (no await in between): a
+        # later failure in the cycle must not leave band rows that a return to
+        # legacy no longer knows about.
+        self._record_band_basis(band_plan)
 
         kwh = UnitOfEnergy.KILO_WATT_HOUR
         contract = self.contract_number

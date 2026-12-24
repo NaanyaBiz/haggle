@@ -349,6 +349,23 @@ async def test_applied_history_once_per_fingerprint_and_bounded(
     assert len(coord.config_entry.data[CONF_TARIFF_BANDS_APPLIED]) == MAX_BAND_HISTORY
 
 
+async def test_history_cap_never_forgets_that_windows_were_used(
+    hass: HomeAssistant,
+) -> None:
+    """Flat/unconfigured cycles past the cap must keep one derived record:
+    it is what keeps the band series written in legacy mode."""
+    cutoff = datetime(2026, 7, 1, 14, tzinfo=UTC)
+    coord = _coord(hass, _WINDOWS)
+    for options in [_WINDOWS, *([_FLAT, None] * MAX_BAND_HISTORY)]:
+        _set_options(hass, coord, options)
+        await _cycle(coord, _importing(coord, cutoff))
+    history = coord.config_entry.data[CONF_TARIFF_BANDS_APPLIED]
+    assert len(history) == MAX_BAND_HISTORY
+    assert [h["mode"] for h in history].count("derived") == 1
+    assert history[-1]["mode"] == "legacy_type"
+    assert coord._resolve_band_plan().ever_derived is True
+
+
 async def test_never_configured_entry_never_records_history(
     hass: HomeAssistant,
 ) -> None:
