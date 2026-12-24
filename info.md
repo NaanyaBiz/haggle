@@ -40,8 +40,8 @@ Add the **`haggle:…` statistics** as your dashboard sources — never the
 one bar on the wrong date):
 
 - **Flat rate:** `haggle:consumption_<contract>` as *Grid consumption*.
-- **Time-of-Use:** only the per-tariff series (peak / off-peak / shoulder /
-  anytime) — not the aggregate as well, or every kWh counts twice.
+- **Time-of-Use:** every per-tariff series that has data (peak / off-peak /
+  shoulder / super off-peak / anytime) — not the aggregate as well, or every kWh counts twice.
 - **Solar:** additionally `haggle:generation_<contract>` as *Return to grid*.
 
 Full guide:
@@ -56,7 +56,8 @@ Full guide:
 - **Bill projection** — AGL's estimated bill for the period.
 - **Unit rate / Supply charge** — your tariff and daily supply charge.
 
-Time-of-Use contracts also get peak / off-peak / shoulder rate sensors.
+Time-of-Use and EV plans also get per-band rate sensors. Enter your plan's
+times under **Configure → Tariff windows** so the bands match your bill.
 Solar contracts also get **Solar sold this period**, **Solar feed-in credit
 this period** (both matching the AGL app's "Sold To Grid" tile), cumulative
 generation/credit totals, and **Solar feed-in rate**.
