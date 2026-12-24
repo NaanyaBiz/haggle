@@ -851,6 +851,41 @@ async def test_realign_junction_subtracts_moved_slots_by_stored_type(
         assert bands_final == pytest.approx(agg_rows[max(agg_rows)][1], abs=1e-6), kind
 
 
+async def test_flat_realign_junction_never_starts_a_band_series(
+    recorder_mock, hass: HomeAssistant, freezer
+) -> None:
+    """Flat saved while the #292 re-alignment is pending: the SA junction's
+    trimmed 00:00 slot must not create an Anytime series."""
+    from tests.test_tz_realign_recorder import (
+        _cycle,
+        _e2e_coordinator,
+        _history,
+        _seed_old,
+        _total,
+    )
+
+    freezer.move_to("2026-11-20T03:00:00+00:00")
+    coord, _agl = _e2e_coordinator(hass, _ADL)
+    days = _history(datetime.now(UTC).date())
+    await _seed_old(hass, coord, _ADL, days)
+    hass.config_entries.async_update_entry(
+        coord.config_entry, options={"tariff_bands": {"version": 1, "mode": "flat"}}
+    )
+
+    await _cycle(hass, coord)
+
+    assert (
+        coord.config_entry.data[CONF_TZ_REALIGN]["consumption"] == TZ_REALIGN_COMPLETE
+    )
+    snap = await _all_rows(hass)
+    _assert_chains(snap)
+    for band in _ALL_BANDS:
+        assert not snap[_sid("consumption", band)], band
+        assert not snap[_sid("cost", band)], band
+    agg = snap[_sid("consumption")]
+    assert agg[max(agg)][1] == pytest.approx(_total(days, _ADL), abs=1e-6)
+
+
 # --- legacy Repairs condition on stored band series (stats P3-1) -------------
 
 

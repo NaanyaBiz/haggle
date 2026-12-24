@@ -167,7 +167,7 @@
         "sections": {
           "rates": {
             "name": "Rates (optional)",
-            "description": "Your plan's rate for each band, in cents per kWh including GST (between 1 and 500), as printed on your bill. These only feed the rate sensors; cost statistics always use AGL's own amounts. Takes effect from the next scheduled poll.",
+            "description": "Your plan's rate for each band, in cents per kWh including GST (between 1 and 500), as printed on your bill. Leave a free window blank. The Anytime rate is not entered here: the Unit rate sensor shows your plan's general rate. These only feed the rate sensors; cost statistics always use AGL's own amounts. Takes effect from the next scheduled poll.",
             "data": {
               "peak_rate": "Peak rate",
               "shoulder_rate": "Shoulder rate",
@@ -184,7 +184,7 @@
       "window_empty": "A window cannot start and end at the same time.",
       "too_many_windows": "At most 6 windows per band.",
       "windows_overlap": "Two windows overlap ({band_a} and {band_b}) on the same days. Each half-hour can belong to only one band.",
-      "no_windows": "Enter at least one window, or choose Flat rate.",
+      "no_windows": "Enter at least one window, or choose Flat rate. If one band applies all day, enter 00:00-24:00 for it.",
       "rate_out_of_range": "Rates must be between 1 and 500 cents per kWh.",
       "invalid_config": "These settings could not be read. Please re-enter them.",
       "unsupported_version": "These settings were saved by a different Haggle version. Please re-enter them."

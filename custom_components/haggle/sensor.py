@@ -45,12 +45,14 @@ from .const import (
     DATA_UNIT_RATE_SHOULDER,
     DATA_UNIT_RATE_SUPEROFFPEAK,
     DOMAIN,
+    OPT_TARIFF_BANDS,
     TARIFF_OFFPEAK,
     TARIFF_PEAK,
     TARIFF_SHOULDER,
     TARIFF_SUPEROFFPEAK,
 )
 from .coordinator import HaggleCoordinator
+from .tariff_windows import LEGACY_RATE_BANDS
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -230,7 +232,8 @@ def _remove_unwanted_rate_entities(
 ) -> None:
     """Drop registry entries for rate sensors a configured entry no longer
     has (D8) — e.g. the spurious "Unit rate (peak)" of #224 once a user
-    configures Flat or an EV window. Runs BEFORE async_add_entities, so it
+    configures Flat or an EV window — or, once unconfigured again, the super
+    off-peak sensor legacy mode never offers. Runs BEFORE async_add_entities, so it
     cannot race the entities being added. A renamed entity id or customisation
     on a removed sensor is lost (CHANGELOG)."""
     registry = er.async_get(hass)
@@ -261,6 +264,10 @@ async def async_setup_entry(
     kind, desired = coordinator.desired_rate_sensors(active)
     if kind == "configured":
         _remove_unwanted_rate_entities(hass, entry, desired)
+    elif OPT_TARIFF_BANDS not in entry.options:
+        # Back to "Not configured": only a configured entry can have the super
+        # off-peak sensor. The other bands keep v0.5.0's never-remove rule.
+        _remove_unwanted_rate_entities(hass, entry, frozenset(LEGACY_RATE_BANDS))
     coordinator.rate_bands_registered = (kind, desired)
     descriptions.extend(
         desc for band, desc in TOU_RATE_DESCRIPTIONS.items() if band in desired
@@ -325,7 +332,7 @@ class HaggleEnergySensor(CoordinatorEntity[HaggleCoordinator], SensorEntity):
 
         Per-band rate sensors expose `rate_source` (#141 AC8): "configured"
         (entered in Options), "plan" (the plan-text heuristic, #90) or
-        "none" (unavailable).
+        "none" (state unknown).
         """
         data = self.coordinator.data
         key = self.entity_description.key

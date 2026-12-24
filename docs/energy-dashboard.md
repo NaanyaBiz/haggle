@@ -52,6 +52,7 @@ Examples:
 | Victorian Midday Power Saver | Peak `16:00-21:00`, Super Off-Peak `11:00-14:00` ("free"), Shoulder `14:00-16:00` ("solar soak") | Off-Peak |
 | South Australian plan with a cheap midday ("solar sponge") window | Peak and the midday window **as printed on your bill**; put the midday window in Shoulder, or in Super Off-Peak if its rate is your plan's cheapest | Off-Peak |
 | Weekday-only peak | Peak `16:00-20:00 weekdays` | Off-Peak |
+| Seasonal peak (NSW Smart Saver, #334) | Peak months: Peak `15:00-21:00`. Other months: Off-Peak `00:00-24:00` and no Peak window. See [Seasonal plans](#seasonal-plans) | Off-Peak |
 
 The #126 row is that customer's bill, where the windows apply every day.
 Many NSW network time-of-use tariffs apply peak (and sometimes shoulder)
@@ -74,6 +75,27 @@ How it behaves:
   out, Haggle holds the consumption import for up to 3 polls, then writes
   only the totals and raises a Repairs issue.
 
+### Seasonal plans
+
+Windows have no month setting yet
+([#340](https://github.com/NaanyaBiz/haggle/issues/340)), so a plan whose
+times change by season needs an edit at each change:
+
+- **For a season with one rate all day, enter Off-Peak `00:00-24:00`**
+  and clear the other windows. Don't choose Flat rate: that clears the
+  last week of the per-band series, stops them, and drops your windows
+  and rates.
+- **Save the new windows 7 days after the season starts, before that
+  day's poll.** For a season starting 1 November, save on 8 November. Each
+  poll recalculates the last 7 days with the current settings, so saving
+  earlier puts the last days of the old season in the wrong band, and
+  saving later leaves the first days of the new one there. Neither is
+  corrected afterwards. This assumes the default daily poll.
+
+A new install applies one setting to its whole 30-day backfill, so a
+season change inside those 30 days is split wrongly. The totals and the
+total cost are exact throughout.
+
 ### Which series to add after configuring
 
 - **Add every per-band consumption series that has ever had data,
@@ -93,6 +115,10 @@ How it behaves:
   own per-reading amount.
 - **History before the change keeps its old split.** A one-off
   recalculation of the last 30 days is a possible follow-up.
+- **There is no Anytime rate field.** The **Unit rate** sensor shows the
+  plan's general rate.
+- **A free window has no rate.** Leave its rate blank (0 is not accepted);
+  its rate sensor then reads `unknown`.
 - **Solar export is not split by band.** AGL's per-reading feed-in amount
   already makes the credit right in total.
 - **Controlled load** (hot-water tariffs, #274) is a separate meter

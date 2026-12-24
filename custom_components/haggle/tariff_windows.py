@@ -37,6 +37,7 @@ from datetime import UTC, datetime, tzinfo
 from typing import Any
 
 from .const import (
+    BAND_VOCAB,
     MAX_RANGES_PER_BAND,
     MAX_RATE_C_PER_KWH,
     MIN_RATE_C_PER_KWH,
@@ -262,7 +263,7 @@ def validate(raw: object) -> tuple[dict[str, Any] | None, str | None]:
         return _canonical(raw), None
     except WindowError as err:
         return None, err.code
-    except TypeError, ValueError:
+    except TypeError, ValueError, OverflowError:
         return None, "invalid_config"
 
 
@@ -414,6 +415,12 @@ def band_profile(
     ``consumption.type`` AFTER the parser (none/pending and zero-on-zero
     slots are already gone).
     """
+
+    def known(band: str) -> str:
+        # AGL's tag is response text and this lands in a public file:
+        # publish only our own vocabulary, never the raw string.
+        return band if band in BAND_VOCAB else "other"
+
     by_slot: dict[int, list[float]] = {}
     slot_bands: dict[int, Counter[str]] = {}
     by_band: dict[str, list[float]] = {}
@@ -423,8 +430,8 @@ def band_profile(
         price = r.cost_aud / r.kwh * 100.0
         idx = slot_index(r.dt.astimezone(UTC).astimezone(tz))
         by_slot.setdefault(idx, []).append(price)
-        slot_bands.setdefault(idx, Counter())[r.rate_type] += 1
-        by_band.setdefault(r.rate_type, []).append(price)
+        slot_bands.setdefault(idx, Counter())[known(r.rate_type)] += 1
+        by_band.setdefault(known(r.rate_type), []).append(price)
     bands: dict[str, dict[str, Any]] = {}
     for band, prices in sorted(by_band.items()):
         ordered = sorted(prices)
@@ -438,11 +445,14 @@ def band_profile(
                 round(rate * 100.0, 2) if rate is not None else None
             ),
         }
+    raw_counts: Counter[str] = Counter()
+    for raw_type, count in raw_types.items():
+        raw_counts[known(raw_type)] += count
     return {
         "slots": [
             _slot_entry(by_slot.get(idx, []), slot_bands.get(idx, Counter()), idx)
             for idx in range(SLOTS_PER_DAY)
         ],
         "bands": bands,
-        "raw_type_counts": dict(sorted(raw_types.items())),
+        "raw_type_counts": dict(sorted(raw_counts.items())),
     }

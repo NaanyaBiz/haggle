@@ -253,6 +253,7 @@ class TestValidate:
             {"peak": float("nan")},
             {"peak": float("inf")},
             {"peak": "0.4"},
+            {"peak": 0},
         ],
     )
     def test_rates_out_of_range(self, rates: dict) -> None:
@@ -278,6 +279,10 @@ class TestValidate:
             ],
             "rates": rates,
         }
+        assert validate(raw) == (None, "invalid_config")
+
+    def test_absurd_integer_rate_fails_safe(self) -> None:
+        raw = {**_cfg(BILL_126), "rates": {"peak": 10**400}}
         assert validate(raw) == (None, "invalid_config")
 
     def test_rate_bounds_inclusive(self) -> None:
@@ -602,6 +607,20 @@ class TestBandProfile:
         }
         assert profile["bands"]["offpeak"]["configured_rate_c_per_kwh"] is None
         assert profile["raw_type_counts"] == {"normal": 6, "peak": 1}
+
+    def test_unknown_agl_type_never_reaches_the_profile(self) -> None:
+        """AGL's tag is response text; diagnostics are posted publicly."""
+        hostile = "1 Sample Street " * 100
+        profile = band_profile(
+            [self._reading(12, 0, 1.0, 0.3, hostile)],
+            {hostile: 2, "solarsponge": 1, "normal": 3},
+            SYD,
+            {},
+        )
+        assert "Sample" not in json.dumps(profile)
+        assert profile["raw_type_counts"] == {"normal": 3, "other": 3}
+        assert list(profile["bands"]) == ["other"]
+        assert profile["slots"][24]["band"] == "other"
 
     def test_profile_never_carries_kwh(self) -> None:
         readings = [self._reading(12, 0, 1.2345, 0.37, "normal")]

@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo
 import aiohttp
 from homeassistant.components import persistent_notification
 from homeassistant.const import Platform
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 
@@ -41,6 +41,7 @@ from .const import (
     CONF_PINNED_SPKI_AUTH,
     CONF_PINNED_SPKI_BFF,
     CONF_REFRESH_TOKEN,
+    DOMAIN,
     PIN_MISMATCH_NOTIFICATION_ID,
 )
 from .coordinator import HaggleCoordinator
@@ -351,7 +352,7 @@ async def _async_revoke_grant(hass: HomeAssistant, entry: HaggleConfigEntry) -> 
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: HaggleConfigEntry) -> None:
-    """Drop entity-registry rows for this entry on integration removal.
+    """Drop this entry's entity-registry rows and Repairs issues on removal.
 
     Also best-effort revokes the Auth0 refresh-token grant server-side — the
     only user data this integration controls that would otherwise outlive
@@ -378,4 +379,10 @@ async def async_remove_entry(hass: HomeAssistant, entry: HaggleConfigEntry) -> N
     entries = er.async_entries_for_config_entry(registry, entry.entry_id)
     for entity in entries:
         registry.async_remove(entity.entity_id)
+    # Repairs issues are keyed on the entry id and only that entry's own
+    # coordinator clears them, so any left here would never go away.
+    issues = ir.async_get(hass).issues
+    for domain, issue_id in list(issues):
+        if domain == DOMAIN and entry.entry_id in issue_id:
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
     await _async_revoke_grant(hass, entry)

@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock
 
+import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.haggle.const import (
@@ -518,6 +519,31 @@ class TestConfiguredRateSensors:
         registry = er.async_get(hass)
         assert registry.async_get(peak) is None
         assert registry.async_get(sop) is not None
+
+    @pytest.mark.parametrize(
+        ("options", "kept"),
+        [({}, False), ({"tariff_bands": {"version": 99}}, True)],
+        ids=["unconfigured", "invalid"],
+    )
+    async def test_unconfiguring_removes_only_superoffpeak(
+        self, hass: HomeAssistant, options: dict, kept: bool
+    ) -> None:
+        """Legacy mode can never offer super off-peak again, so its entity
+        goes; an invalid stored value may come back, so nothing is touched."""
+        from homeassistant.helpers import entity_registry as er
+
+        from custom_components.haggle.const import DATA_UNIT_RATE_SUPEROFFPEAK
+
+        entry = _make_entry_with_coordinator(hass, _data(frozenset()))
+        hass.config_entries.async_update_entry(entry, options=options)
+        coordinator = entry.runtime_data.coordinator
+        coordinator._band_plan = coordinator._resolve_band_plan()
+        peak = _rate_entity(hass, entry, DATA_UNIT_RATE_PEAK)
+        sop = _rate_entity(hass, entry, DATA_UNIT_RATE_SUPEROFFPEAK)
+        await async_setup_entry(hass, entry, lambda _e: None)  # type: ignore[arg-type]
+        registry = er.async_get(hass)
+        assert registry.async_get(peak) is not None
+        assert (registry.async_get(sop) is not None) is kept
 
     async def test_legacy_never_removes(self, hass: HomeAssistant) -> None:
         from homeassistant.helpers import entity_registry as er

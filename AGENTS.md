@@ -1087,9 +1087,11 @@ inferred from the free-text `kind:"header"` row and the per-rate `title` via a
 keyword match (`parser._classify_tariff`: `shoulder` → shoulder; `off peak`/
 `off-peak`/`offpeak` → offpeak; then bare `peak` → peak; anything else → None,
 so unmatched bands surface as `unavailable`, never a misleading `0.0`). The
-**statistics split does NOT depend on this** — it is driven entirely by the
-well-documented per-interval `consumption.type`. Only the per-tariff *rate
-sensors* rely on the plan-text heuristic. `tests/fixtures/tou_plan_response.json`
+**statistics split does NOT depend on this**: a configured entry derives each
+slot's band from its local start time (#141), and an unconfigured one uses the
+per-interval `consumption.type`, which is not a reliable tariff label (#126,
+#292, #334). Only the per-tariff *rate sensors* rely on the plan-text
+heuristic, and a rate entered in Options overrides it. `tests/fixtures/tou_plan_response.json`
 is shape-extrapolated from `plan_response.json` (headers "Peak"/"Shoulder"/
 "Off Peak"); validate against a real ToU plan capture and correct the heuristic
 if AGL labels bands differently (tracked in #90).

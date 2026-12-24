@@ -396,6 +396,35 @@ async def test_async_remove_entry_clears_orphan_entities(
     assert er.async_entries_for_config_entry(registry, entry.entry_id) == []
 
 
+async def test_async_remove_entry_clears_only_its_own_repairs_issues(
+    hass: HomeAssistant, aioclient_mock
+) -> None:
+    from homeassistant.helpers import issue_registry as ir
+
+    from custom_components.haggle import async_remove_entry
+    from custom_components.haggle.const import AGL_AUTH_HOST
+
+    aioclient_mock.post(f"{AGL_AUTH_HOST}/oauth/revoke", status=200)
+    entry = MockConfigEntry(domain=DOMAIN, data=_ENTRY_DATA)
+    entry.add_to_hass(hass)
+    mine = [f"tariff_bands_legacy_{entry.entry_id}", f"x_{entry.entry_id}_2026"]
+    others = [(DOMAIN, "tariff_bands_legacy_other"), ("light", mine[0])]
+    for domain, issue_id in [*((DOMAIN, i) for i in mine), *others]:
+        ir.async_create_issue(
+            hass,
+            domain,
+            issue_id,
+            is_fixable=False,
+            is_persistent=True,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="tariff_bands_legacy",
+        )
+
+    await async_remove_entry(hass, entry)
+
+    assert set(ir.async_get(hass).issues) == set(others)
+
+
 def test_device_info_does_not_claim_agl_authorship() -> None:
     """HA's Service-info card renders DeviceInfo as `model by manufacturer`.
 

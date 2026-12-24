@@ -16,9 +16,11 @@ diagnostics end-to-end on a live install ([#159](https://github.com/NaanyaBiz/ha
 and promote solar feed-in generation/credit statistics from beta to stable.
 
 **Make Time-of-Use accurate and self-owned.**
-- Derive tariff bands locally from user-configured ToU windows instead of
-  trusting AGL's per-interval `consumption.type`
+- Take user-configured tariff windows, which derive the bands locally instead
+  of trusting AGL's per-interval `consumption.type`, from beta to stable
   ([#141](https://github.com/NaanyaBiz/haggle/issues/141)).
+- Add month-limited windows for seasonal plans
+  ([#340](https://github.com/NaanyaBiz/haggle/issues/340)).
 - Validate the plan-text ToU rate-mapping heuristic against a real ToU plan
   capture and correct it if AGL labels bands differently
   ([#90](https://github.com/NaanyaBiz/haggle/issues/90)).

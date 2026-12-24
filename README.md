@@ -121,8 +121,8 @@ the sensor entities update once per day and would render a whole day as one
 bar on the wrong date.
 
 - **Flat rate:** add `haggle:consumption_<contract>` as *Grid consumption*.
-- **Time-of-Use:** add only the per-tariff series (peak / off-peak /
-  shoulder / anytime) — not the aggregate as well, or every kWh counts twice.
+- **Time-of-Use:** add every per-tariff series that has data (peak /
+  off-peak / shoulder / super off-peak / anytime) — not the aggregate as well, or every kWh counts twice.
 - **Solar:** additionally add `haggle:generation_<contract>` as
   *Return to grid*.
 
@@ -131,18 +131,20 @@ troubleshooting: **[docs/energy-dashboard.md](./docs/energy-dashboard.md)**.
 
 ## Time-of-Use (ToU)
 
-On a **Time-of-Use** contract — where AGL tags each 30-minute interval as
-`peak`, `off-peak`, or `shoulder` — `haggle` writes a separate consumption +
-cost statistic per tariff band (peak / off-peak / shoulder / anytime), each
-selectable as its own Energy-dashboard source, plus per-band unit-rate
-sensors. The split is driven entirely by AGL's per-interval tariff tags.
+On a **Time-of-Use** or **EV** plan, enter your plan's times under
+**Settings → Devices & services → Haggle → Configure → Tariff windows**.
+`haggle` then assigns every half-hour to a band by its local start time and
+writes a consumption + cost statistic per band (peak / off-peak / shoulder /
+super off-peak / anytime), each selectable as its own Energy-dashboard
+source, plus per-band unit-rate sensors. Examples for common plans:
+[docs/energy-dashboard.md](./docs/energy-dashboard.md#tariff-windows-time-of-use-plans).
 
-> ToU is in validation with real AGL ToU customers. The usage/cost split
-> follows AGL's documented per-interval tags; the per-band **rate sensors**
-> infer their band from free-text plan wording and may read `unavailable`
-> ([#90](https://github.com/NaanyaBiz/haggle/issues/90)). Locally-derived
-> tariff windows are planned
-> ([#141](https://github.com/NaanyaBiz/haggle/issues/141)).
+> **If you don't configure windows**, the split follows AGL's per-interval
+> tag, which often does not match the plan
+> ([#141](https://github.com/NaanyaBiz/haggle/issues/141)), and the per-band
+> rate sensors are inferred from free-text plan wording and may read
+> `unknown` ([#90](https://github.com/NaanyaBiz/haggle/issues/90)). Tariff
+> windows are in validation with real AGL customers.
 
 ## Solar (feed-in)
 

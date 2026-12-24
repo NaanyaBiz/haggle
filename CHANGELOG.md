@@ -576,7 +576,9 @@ beta.3 ran for more than a day before the upgrade) are fixed by the coming
   their previous split. A band you stop using flatlines from that point
   and is never deleted, and no sum ever steps down. See
   `docs/energy-dashboard.md` for which series to add.
-  - **Known limitations.** Public holidays count as ordinary days (kWh can
+  - **Known limitations.** Windows have no month setting (#340): on a
+    seasonal plan, edit them at each season change (see "Seasonal plans" in
+    `docs/energy-dashboard.md` for when). Public holidays count as ordinary days (kWh can
     move between bands on about 10 days a year; cost totals are
     unaffected). Solar export is not split by band. Controlled load (#274)
     is a separate meter channel, not a time window. When the one-off
@@ -629,8 +631,12 @@ beta.3 ran for more than a day before the upgrade) are fixed by the coming
 - **Setup on an AGL login with no contracts now stops with a clear message** (#267). Before, it silently created an entry with no contract number, and every poll then failed with no explanation.
 - Contract-timezone lookups in the config flow and the overview refresh no longer read timezone data from disk on Home Assistant's event loop (#298).
 
+- **Deleting the integration now also removes its Repairs notices.** They
+  used to stay for good, naming an entry that no longer existed.
+
 ### Targets for next sprint
 
+- #340 — month-limited tariff windows for seasonal plans (#334).
 - #90 — validate the ToU plan rate-mapping heuristic against a real ToU plan
   capture (reduced priority: #141's manual rate entry demotes the heuristic
   to a fallback).
