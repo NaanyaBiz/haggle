@@ -3647,8 +3647,8 @@ class HaggleCoordinator(DataUpdateCoordinator[HaggleData]):
         keeps at most the matched slots of over-count. A series
         with neither a stored ``prev`` row nor trimmed slots is skipped; a
         band holding a trimmed slot gains its ``prev`` key (the restored
-        00:00 slot), and no other key is created — never in Flat mode,
-        which must not start a band series. Not confirmed (history
+        00:00 slot), and no other key is created — bands take
+        no trimmed slot in Flat mode, which writes no band rows. Not confirmed (history
         written by the corrected parser, C10; a re-sweep over realigned
         rows; an ambiguous flat day; no API zone): ``prev`` is left
         untouched and the import starts at ``cutoff`` exactly as a normal
@@ -3676,9 +3676,12 @@ class HaggleCoordinator(DataUpdateCoordinator[HaggleData]):
         flat = self._band_plan.mode == BAND_MODE_FLAT
         for stat_id, pick in picks.items():
             row = stored.get(stat_id, {}).get(prev)
-            if row is None and (flat or not pick.members(trimmed)):
+            # Flat mode writes no band rows: a stored band gives up the moved
+            # slots like any other but takes none back, and none is started.
+            added = [] if flat and pick.tariff is not None else trimmed
+            if row is None and not pick.members(added):
                 continue
-            state = (row or 0.0) - pick.total(matched) + pick.total(trimmed)
+            state = (row or 0.0) - pick.total(matched) + pick.total(added)
             if state < -_CONSERVATION_SLACK_KWH:
                 _LOGGER.debug(
                     "Re-alignment junction: %s at %s would go negative (%.6f); "

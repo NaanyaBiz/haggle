@@ -886,11 +886,13 @@ async def test_realign_junction_subtracts_moved_slots_by_stored_type(
         assert bands_final == pytest.approx(agg_rows[max(agg_rows)][1], abs=1e-6), kind
 
 
-async def test_flat_realign_junction_never_starts_a_band_series(
-    recorder_mock, hass: HomeAssistant, freezer
+@pytest.mark.parametrize("tou", [False, True], ids=["no-bands", "stored-bands"])
+async def test_flat_realign_junction_writes_no_band_energy(
+    recorder_mock, hass: HomeAssistant, freezer, tou: bool
 ) -> None:
     """Flat saved while the #292 re-alignment is pending: the SA junction's
-    trimmed 00:00 slot must not create an Anytime series."""
+    trimmed 00:00 slot must neither create an Anytime series nor stay in a
+    stored band, which retires from the import's first hour."""
     from tests.test_tz_realign_recorder import (
         _cycle,
         _e2e_coordinator,
@@ -900,9 +902,10 @@ async def test_flat_realign_junction_never_starts_a_band_series(
     )
 
     freezer.move_to("2026-11-20T03:00:00+00:00")
-    coord, _agl = _e2e_coordinator(hass, _ADL)
+    coord, agl = _e2e_coordinator(hass, _ADL)
+    agl.tou = tou
     days = _history(datetime.now(UTC).date())
-    await _seed_old(hass, coord, _ADL, days)
+    await _seed_old(hass, coord, _ADL, days, tou=tou)
     hass.config_entries.async_update_entry(
         coord.config_entry, options={"tariff_bands": {"version": 1, "mode": "flat"}}
     )
@@ -914,9 +917,13 @@ async def test_flat_realign_junction_never_starts_a_band_series(
     )
     snap = await _all_rows(hass)
     _assert_chains(snap)
+    applied = coord.config_entry.data[CONF_TARIFF_BANDS_APPLIED]
+    cutoff = datetime.fromisoformat(applied[-1]["from"])
     for band in _ALL_BANDS:
-        assert not snap[_sid("consumption", band)], band
-        assert not snap[_sid("cost", band)], band
+        for sid in (_sid("consumption", band), _sid("cost", band)):
+            if not tou:
+                assert not snap[sid], sid
+            assert all(v[0] == 0 for k, v in snap[sid].items() if k >= cutoff), sid
     agg = snap[_sid("consumption")]
     assert agg[max(agg)][1] == pytest.approx(_total(days, _ADL), abs=1e-6)
 
