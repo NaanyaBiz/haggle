@@ -636,6 +636,41 @@ async def test_ac3_back_to_legacy_retires_superoffpeak(
     _assert_retired(snap, "superoffpeak", cutoff)
 
 
+@pytest.mark.parametrize("mode", ["derived", "flat"])
+async def test_back_to_legacy_with_only_normal_tags(
+    recorder_mock, hass: HomeAssistant, mode: str
+) -> None:
+    """AGL tags every slot "normal", so nothing re-opens the ToU gate. After
+    windows the band series must stay complete (Codex P1 on #310); after Flat
+    only, no band series may appear."""
+    coord = _coord(hass, _BNE)
+    days = _days(date(2026, 7, 1), 14)
+    windows = [{"band": "superoffpeak", "start": "00:00", "end": "06:00"}]
+    _configure(
+        hass, coord, _opts(windows, residual="normal") if mode == "derived" else _FLAT
+    )
+    await _import(
+        hass, coord, [r for d in days for r in _day_slots(d, _BNE)], set(days)
+    )
+    coord._record_band_basis(coord._band_plan)
+    before = await _all_rows(hass)
+
+    _configure(hass, coord, None)
+    window = [*days[7:], date(2026, 7, 15)]
+    batch = [r for d in window for r in _day_slots(d, _BNE)]
+    await _import(hass, coord, batch, set(window))
+
+    snap = await _all_rows(hass)
+    cutoff = min(_batch_keys(batch))
+    _assert_chains(snap)
+    _assert_before_untouched(before, snap, cutoff)
+    if mode == "derived":
+        _assert_partition(snap, _batch_keys(batch))
+        _assert_retired(snap, "superoffpeak", cutoff)
+    else:
+        assert not any(snap[_sid("consumption", band)] for band in _ALL_BANDS)
+
+
 async def test_ac3_errored_day_in_first_derived_window(
     recorder_mock, hass: HomeAssistant
 ) -> None:

@@ -270,6 +270,8 @@ class _BandPlan(NamedTuple):
     invalid); ``table`` is set only when bands are derived; ``ever_configured``
     arms the BAND_VOCAB family and the partition-exact band fill (D7) — False
     keeps a never-configured entry on v0.5.0's exact write path (AC5).
+    ``ever_derived`` (legacy mode only) says windows have written band series,
+    which must stay written whatever AGL's tags say.
     """
 
     mode: str = BAND_MODE_LEGACY
@@ -277,6 +279,7 @@ class _BandPlan(NamedTuple):
     table: Table | None = None
     fingerprint: str | None = None
     ever_configured: bool = False
+    ever_derived: bool = False
     error: str | None = None
 
 
@@ -780,10 +783,17 @@ class HaggleCoordinator(DataUpdateCoordinator[HaggleData]):
         """
         self._last_cons_cutoff = None
         options = self.config_entry.options
-        applied = bool(self.config_entry.data.get(CONF_TARIFF_BANDS_APPLIED))
+        stored = self.config_entry.data.get(CONF_TARIFF_BANDS_APPLIED)
+        history = stored if isinstance(stored, list) else []
         if OPT_TARIFF_BANDS not in options:
             self._tz_hold_cycles = 0
-            return _BandPlan(ever_configured=applied)
+            return _BandPlan(
+                ever_configured=bool(stored),
+                ever_derived=any(
+                    isinstance(item, dict) and item.get("mode") == BAND_MODE_DERIVED
+                    for item in history
+                ),
+            )
         config, error = validate(options[OPT_TARIFF_BANDS])
         if config is None:
             return _BandPlan(BAND_MODE_INVALID, ever_configured=True, error=error)
@@ -3521,7 +3531,11 @@ class HaggleCoordinator(DataUpdateCoordinator[HaggleData]):
         Legacy keeps v0.5.0's gate EXACTLY (M3): bands are written only on a
         contract seen using peak/offpeak/shoulder, over TOU_SERIES_TARIFFS; an
         entry that was ever configured also carries superoffpeak so a return
-        to legacy retires it. Derived and flat modes carry every BAND_VOCAB
+        to legacy retires it. An entry whose windows have written band series
+        skips the gate: with every AGL tag "normal" nothing else would keep
+        them written, and a dashboard built on them would silently stop. An
+        entry that only ever chose Flat keeps the gate (no stray Anytime
+        series on a flat plan). Derived and flat modes carry every BAND_VOCAB
         band (M5): configured bands take the batch, the rest enter empty and
         the fill retires whatever they have stored at/after the cutoff —
         without the family depending on a stored-band read. Held, suspended
@@ -3529,7 +3543,7 @@ class HaggleCoordinator(DataUpdateCoordinator[HaggleData]):
         """
         if band_plan.mode == BAND_MODE_LEGACY:
             tou_seen = (set(known_bands) | bands_this_batch) & set(TOU_BANDS)
-            if not tou_seen:
+            if not tou_seen and not band_plan.ever_derived:
                 return (), tou_seen
             if not band_plan.ever_configured:
                 return TOU_SERIES_TARIFFS, tou_seen
