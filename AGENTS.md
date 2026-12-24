@@ -1714,6 +1714,12 @@ The HA Energy dashboard requires:
   branch-poisoning logic as the GitHub Actions SHA-pin rule; hook repos are
   code executed on every dev machine. Refresh with
   `pre-commit autoupdate --freeze`.
+- **Don't drop the constraints step from `compat.yml`.** `uv pip install
+  --upgrade` lifts every transitive dependency, and HA's real pins live in
+  its bundled `package_constraints.txt`, which package metadata (and so uv)
+  ignores. Without re-applying that file the canary tests a combination no
+  HA install has: #338 was habluetooth 10.0.1 against HA's 7.1.2 pin, 744
+  fixture errors and no haggle code executed.
 - **Don't add third-party actions to privileged workflows.** `release.yml`
   is the only workflow with `contents: write` + `id-token: write`; it uses
   first-party actions and the runner's `gh` CLI only (the third-party

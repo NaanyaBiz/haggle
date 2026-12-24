@@ -56,8 +56,17 @@ jobs:
         run: |
           uv pip install --upgrade --prerelease=allow \
             pytest-homeassistant-custom-component homeassistant
+          # --upgrade also lifts every transitive dependency, past the
+          # versions HA itself pins. A real HA install applies HA's bundled
+          # package_constraints.txt; plain uv resolution does not, so apply
+          # it here or the run tests a combination no user has (#338:
+          # habluetooth 10 broke phcc's own fixtures, 744 setup errors).
+          constraints="$(uv run --no-sync python -c \
+            'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).with_name("package_constraints.txt"))')"
+          uv pip install --prerelease=allow --constraints "$constraints" \
+            pytest-homeassistant-custom-component homeassistant
           echo "Versions under test:"
-          uv pip list | grep -E '^(homeassistant|pytest-homeassistant)'
+          uv pip list | grep -E '^(homeassistant|pytest-homeassistant|habluetooth)'
 
       # --no-sync: uv run would otherwise re-sync the venv back to
       # uv.lock and silently undo the upgrade above.
